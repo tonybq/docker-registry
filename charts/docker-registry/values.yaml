@@ -1,0 +1,113 @@
+image:
+  repository: registry
+  tag: "2"
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 5000
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1
+    memory: 1Gi
+
+affinity: {}
+nodeSelector: {}
+tolerations: []
+
+# ---------------- Storage / PVC ----------------
+persistence:
+  enabled: true
+  # Use an existing PVC name instead of creating a new one (when set, the chart will NOT create a PVC)
+  existingClaim: ""
+  # Path inside the container where data will be stored
+  dataDir: /var/lib/registry
+  # Size of the PVC (ignored if existingClaim != "")
+  size: 20Gi
+  # StorageClass to use (empty = cluster default)
+  storageClass: ""
+  # Access modes (RWO recommended for filesystem backend). RWX only if your storage supports multi-writer semantics.
+  accessModes: ["ReadWriteOnce"]
+  # Volume mode: Filesystem | Block
+  volumeMode: Filesystem
+  # Optional PVC annotations/labels
+  annotations: {}
+  labels: {}
+  # Optional subPath within the PVC
+  subPath: ""
+  # Optional selector to bind to pre-created PVs
+  selector: {}
+  # If persistence.enabled=false, an emptyDir will be used instead
+  emptyDir:
+    medium: ""       # "" | Memory
+    sizeLimit: ""    # e.g., "5Gi"
+
+# ---------- Auth (htpasswd) ----------
+auth:
+  enabled: true
+  adminUser: admin
+  realm: "Registry Realm"
+  # If you already have a Secret with keys `username` and `password`, set it here.
+  existingSecret: ""
+  # Optional override for auto-managed secret name
+  secretName: ""
+  # Random password length when generating
+  passwordLength: 24
+
+ingress:
+  enabled: true
+  className: "nginx"
+  hosts:
+    - host: registry.example.com
+      path: /
+  tls:
+    enabled: true
+    secretName: registry-tls
+  annotations: {}
+  #   cert-manager.io/cluster-issuer: letsencrypt-prod
+
+# ---------- Redis cache for blobdescriptor metadata ----------
+redis:
+  enabled: true
+  image: redis:7-alpine
+  resources: {}
+  service:
+    port: 6379
+  external:
+    host: ""
+    port: 6379
+    db: 0
+
+# ---------- Garbage Collect (periodic) ----------
+gc:
+  enabled: true
+  schedule: "0 3 * * *" # daily 03:00
+  deleteUntagged: true
+  dryRun: false
+  quietDown:
+    enabled: true
+    minReplicasAfter: 0
+
+# Extra env for registry
+extraEnv: []
+  # - name: REGISTRY_LOG_LEVEL
+  #   value: warn
+
+# Pod security context & container securityContext (tune for your runtime)
+podSecurityContext:
+  fsGroup: 1000
+securityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  runAsNonRoot: true
+
+# Optionally expose via NodePort for Kind/Minikube without ingress controller
+nodePort:
+  enabled: false
+  port: 32050

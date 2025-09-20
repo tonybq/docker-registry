@@ -1,0 +1,39 @@
+{{- if .Values.gc.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "docker-registry.fullname" . }}-gc
+  labels:
+    {{- include "docker-registry.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.gc.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: {{ include "docker-registry.fullname" . }}-pvc
+            - name: config
+              configMap:
+                name: {{ include "docker-registry.fullname" . }}-config
+          containers:
+            - name: gc
+              image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+              command: ["/bin/sh","-c"]
+              args:
+                - >-
+                  registry garbage-collect /etc/docker/registry/config.yml
+                  {{- if .Values.gc.deleteUntagged }} --delete-untagged=true {{- end }}
+                  {{- if .Values.gc.dryRun }} --dry-run {{- end }}
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/registry
+                - name: config
+                  mountPath: /etc/docker/registry
+{{- end }}

@@ -1,0 +1,15 @@
+{{- if .Values.auth.enabled }}
+**Docker Registry credentials**
+
+  Username: {{ include "docker-registry.adminUser" . }}
+  Password: {{ include "docker-registry.generatedPassword" . }}
+
+(Stored in Secret: {{ include "docker-registry.authSecretName" . }} )
+
+Reprint notes:
+  helm get notes {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+Fetch from Secret:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "docker-registry.authSecretName" . }} -o jsonpath='{.data.username}' | base64 -d; echo
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "docker-registry.authSecretName" . }} -o jsonpath='{.data.password}' | base64 -d; echo
+{{- end }}

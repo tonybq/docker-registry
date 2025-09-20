@@ -1,0 +1,6 @@
+apiVersion: v2
+name: docker-registry
+description: OCI Docker Registry with auth, TLS ingress, Redis cache, GC cron
+version: 0.1.0
+appVersion: "2"
+type: application

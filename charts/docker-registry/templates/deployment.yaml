@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "docker-registry.fullname" . }}
+  labels:
+    {{- include "docker-registry.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "docker-registry.labels" . | nindent 8 }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          {{- if .Values.persistence.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim }}
+          {{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "docker-registry.fullname" . }}-pvc
+          {{- end }}
+          {{- else }}
+          emptyDir:
+            {{- if .Values.persistence.emptyDir.medium }}
+            medium: {{ .Values.persistence.emptyDir.medium | quote }}
+            {{- end }}
+            {{- if .Values.persistence.emptyDir.sizeLimit }}
+            sizeLimit: {{ .Values.persistence.emptyDir.sizeLimit | quote }}
+            {{- end }}
+          {{- end }}
+        - name: config
+          configMap:
+            name: {{ include "docker-registry.fullname" . }}-config
+        - name: auth
+          emptyDir: {}
+      initContainers:
+        - name: gen-htpasswd
+          image: alpine:3.20
+          command: ["/bin/sh","-c"]
+          {{- if .Values.auth.enabled }}
+          env:
+            - name: ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "docker-registry.authSecretName" . }}
+                  key: username
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "docker-registry.authSecretName" . }}
+                  key: password
+          args:
+            - >
+              set -e;
+              apk add --no-cache apache2-utils >/dev/null;
+              : > /auth/htpasswd;
+              printf "%s" "$ADMIN_PASSWORD" | htpasswd -Bi /auth/htpasswd "$ADMIN_USER";
+              chmod 0640 /auth/htpasswd;
+          {{- else }}
+          args: ["sh","-lc",": > /auth/htpasswd"]
+          {{- end }}
+          volumeMounts:
+            - name: auth
+              mountPath: /auth
+      containers:
+        - name: registry
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          envFrom:
+            - secretRef: { name: {{ include "docker-registry.fullname" . }}-env }
+          env:
+            - name: REGISTRY_STORAGE_DELETE_ENABLED
+              value: "true"
+            {{- range $e := .Values.extraEnv }}
+            - name: {{ $e.name }}
+              value: {{ $e.value | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 5000
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.persistence.dataDir | quote }}
+              {{- if .Values.persistence.subPath }}
+              subPath: {{ .Values.persistence.subPath | quote }}
+              {{- end }}
+            - name: config
+              mountPath: /etc/docker/registry
+            - name: auth
+              mountPath: /auth
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10

@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "docker-registry.fullname" . }}-config
+  labels:
+    {{- include "docker-registry.labels" . | nindent 4 }}
+data:
+  config.yml: |
+    version: 0.1
+    log:
+      fields:
+        service: registry
+    http:
+      addr: :5000
+      headers:
+        X-Content-Type-Options: [nosniff]
+    storage:
+      filesystem:
+        rootdirectory: /var/lib/registry
+      delete:
+        enabled: true
+    {{- if .Values.redis.enabled }}
+    redis:
+      addr: {{ include "docker-registry.fullname" . }}-redis:{{ .Values.redis.service.port }}
+      db: 0
+    cache:
+      blobdescriptor: redis
+    {{- else if .Values.redis.external.host }}
+    redis:
+      addr: {{ .Values.redis.external.host }}:{{ .Values.redis.external.port }}
+      db: {{ default 0 .Values.redis.external.db }}
+    cache:
+      blobdescriptor: redis
+    {{- end }}
+    {{- if .Values.auth.enabled }}
+    auth:
+      htpasswd:
+        realm: {{ .Values.auth.realm | quote }}
+        path: /auth/htpasswd
+    {{- end }}

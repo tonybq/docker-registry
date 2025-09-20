@@ -1,0 +1,35 @@
+{{- if .Values.redis.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "docker-registry.fullname" . }}-redis
+  labels:
+    {{- include "docker-registry.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "docker-registry.fullname" . }}-redis
+  template:
+    metadata:
+      labels:
+        app: {{ include "docker-registry.fullname" . }}-redis
+    spec:
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          ports:
+            - containerPort: 6379
+          args: ["--save","","--appendonly","no"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "docker-registry.fullname" . }}-redis
+spec:
+  selector:
+    app: {{ include "docker-registry.fullname" . }}-redis
+  ports:
+    - port: {{ .Values.redis.service.port }}
+      targetPort: 6379
+{{- end }}

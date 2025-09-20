@@ -1,0 +1,22 @@
+{{- if and .Values.gc.enabled .Values.gc.quietDown.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "docker-registry.fullname" . }}-pre-gc
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade,pre-delete,pre-rollback
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  template:
+    spec:
+      serviceAccountName: default
+      restartPolicy: Never
+      containers:
+        - name: scale-down
+          image: bitnami/kubectl:1.30
+          command: ["/bin/sh","-c"]
+          args:
+            - >-
+              kubectl scale deploy/{{ include "docker-registry.fullname" . }} --replicas={{ .Values.gc.quietDown.minReplicasAfter }} -n {{ .Release.Namespace }} || true
+{{- end }}
