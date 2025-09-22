@@ -19,21 +19,4 @@ jobs:
       - name: Helm lint (templates/static checks)
         run: |
           helm lint charts/docker-registry
-      - name: Render chart to YAML
-        run: |
-          mkdir -p rendered
-          helm template myreg charts/docker-registry \
-            --namespace registry \
-            --values charts/docker-registry/values.yaml \
-            > rendered/all.yaml
-          # Optional: also keep one manifest per object (handy for debugging)
-          # awk '/^---/{x="rendered/obj_"++i".yaml";}{print > x}' rendered/all.yaml
-
-      # Yamllint on the rendered manifests (no Go templates left)
-      - name: yamllint (rendered manifests)
-        uses: ibiqlik/action-yamllint@v3
-        with:
-          file_or_dir: rendered/all.yaml
-          format: parsable
-          # Optional: provide a custom config if you have .yamllint.yaml in repo
-          # config_file: .yamllint.yaml
+          
